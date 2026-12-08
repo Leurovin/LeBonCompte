@@ -1,7 +1,7 @@
 /* Service worker : met tout en cache pour fonctionner sans réseau.
    Incrémente VERSION_CACHE à chaque mise à jour des fichiers. */
-const VERSION_CACHE = 'lbc-v3.0.0-1';
-const FICHIERS = ['./', 'index.html', 'style.css', 'calc.js', 'app.js', 'manifest.webmanifest',
+const VERSION_CACHE = 'lbc-v3.0.0-2';
+const FICHIERS = ['./', 'index.html', 'style.css', 'config.js', 'calc.js', 'app.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -13,7 +13,7 @@ self.addEventListener('activate', e => {
     .then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET') return;
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== self.location.origin) return;
   e.respondWith(
     caches.match(e.request, { ignoreSearch: true }).then(rep => {
       if (rep) {

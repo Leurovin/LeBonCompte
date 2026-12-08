@@ -31,6 +31,65 @@
   </symbol>
 </svg>
 
+<div id="ecranChargement" class="surcouche blanc"><div class="spinner"></div><p class="gras">Chargement...</p></div>
+
+<div id="ecranLogin" class="surcouche cache">
+  <div class="carte login">
+    <svg class="logo-grand"><use href="#logo"/></svg>
+    <h2>Le Bon Compte</h2>
+    <p class="aide">Entre ton code d'accès personnel.</p>
+    <p id="messageLogin" class="info-ambre cache"></p>
+    <input type="password" id="inputCode" placeholder="Ton code d'accès" autocomplete="current-password" autocapitalize="none" autocorrect="off" class="centre">
+    <p id="erreurLogin" class="erreur"></p>
+    <button id="btnConnexion" class="btn primaire pleine">🔓 Se connecter</button>
+    <details id="blocServeur" class="serveur">
+      <summary>⚙️ Serveur</summary>
+      <label>URL du déploiement Apps Script (se termine par /exec)</label>
+      <input type="text" id="inputApiUrl" placeholder="https://script.google.com/macros/s/.../exec" autocapitalize="none" autocorrect="off">
+      <button id="btnApiUrl" class="btn clair petit mt-s">Enregistrer l'adresse</button>
+    </details>
+    <p class="aide mt-s">Session de 5 jours maximum sur cet appareil, puis PIN à chaque réouverture.</p>
+  </div>
+</div>
+
+<div id="ecranPin" class="surcouche cache">
+  <div class="carte login">
+    <svg class="logo-grand"><use href="#logo"/></svg>
+    <h2>Bonjour <span id="pinNom"></span></h2>
+    <p class="aide">Entre ton PIN pour te reconnecter.</p>
+    <input type="password" id="inputPin" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="PIN" autocomplete="off" class="centre pin">
+    <p id="erreurPin" class="erreur"></p>
+    <button id="btnPin" class="btn primaire pleine mb-s">🔓 Déverrouiller</button>
+    <button id="btnPinAutreCompte" class="btn clair pleine">Changer d'utilisateur</button>
+  </div>
+</div>
+
+<div id="ecranCompte" class="surcouche cache" style="z-index:1600">
+  <div class="carte login gauche">
+    <h2 id="compteTitre"></h2>
+    <p id="compteIntro" class="aide"></p>
+    <div id="blocMdpActuel" class="mb">
+      <label>Code d'accès actuel</label>
+      <input type="password" id="inputMdpActuel" autocomplete="current-password">
+    </div>
+    <div id="blocNouveauMdp" class="pile-s mb">
+      <label>Nouveau code d'accès (8 caractères min. ; lettres, chiffres et caractères spéciaux acceptés)</label>
+      <input type="password" id="inputNouveauMdp" autocomplete="new-password">
+      <input type="password" id="inputConfirmMdp" placeholder="Confirmer le code d'accès" autocomplete="new-password">
+    </div>
+    <div id="blocPin" class="pile-s mb">
+      <label>PIN (4 à 6 chiffres)</label>
+      <input type="password" id="inputNouveauPin" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off">
+      <input type="password" id="inputConfirmPin" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="Confirmer le PIN" autocomplete="off">
+    </div>
+    <p id="erreurCompte" class="erreur"></p>
+    <div class="ligne">
+      <button id="btnCompteEnregistrer" class="btn primaire grandir">Enregistrer</button>
+      <button id="btnCompteAnnuler" class="btn gris">Annuler</button>
+    </div>
+  </div>
+</div>
+
 <header class="entete">
   <div class="entete-gauche">
     <svg class="logo"><use href="#logo"/></svg>
@@ -41,12 +100,17 @@
     <span id="badgeEtat" class="pastille"></span>
     <button id="btnPleinEcran" class="btn gris petit" title="Plein écran">⛶</button>
     <div class="relatif">
-      <button id="btnMenu" class="btn primaire petit" title="Menu">☰ Menu</button>
+      <button id="btnMenu" class="btn primaire petit" title="Mon compte">👤 <span id="nomUser" class="nom-user"></span></button>
       <div id="menu" class="menu cache">
+        <div id="menuUserInfo" class="menu-info"></div>
+        <button class="menu-item" data-menu="compte">🔑 Code d'accès / PIN</button>
+        <button class="menu-item cache" id="menuAdmin" data-menu="admin">🛡️ Administration</button>
+        <button class="menu-item" data-menu="verrouiller">🔒 Verrouiller (PIN)</button>
         <button class="menu-item" data-menu="export">⬇️ Sauvegarder (exporter)</button>
         <button class="menu-item" data-menu="import">⬆️ Restaurer (importer)</button>
         <button class="menu-item cache" id="menuInstaller" data-menu="installer">📲 Installer l'application</button>
         <button class="menu-item" data-menu="apropos">ℹ️ À propos</button>
+        <button class="menu-item rouge-texte" data-menu="deconnexion">🚪 Se déconnecter</button>
       </div>
     </div>
   </div>
@@ -100,6 +164,7 @@
     <select id="selecteurBudget" class="gras"><option value="">-- Choisir un événement --</option></select>
     <div class="ligne mt-s">
       <button id="btnNouveauBudget" class="btn primaire grandir">＋ Nouveau projet</button>
+      <button id="btnSync" class="btn vert" title="Synchroniser maintenant">🔄</button>
     </div>
   </div>
 
@@ -181,8 +246,56 @@
         <thead><tr><th>De / À</th><th>Montant</th><th class="centre">Action</th></tr></thead><tbody></tbody></table></div>
     </div>
 
-    <div class="carte zone-danger">
-      <button id="btnSupprimerProjet" class="btn rouge petit">🗑️ Supprimer ce projet</button>
+  </div>
+</section>
+
+<!-- ============ ADMINISTRATION ============ -->
+<section id="vueAdmin" class="cache">
+  <div class="carte">
+    <h2>🛡️ Administration</h2>
+    <div class="sous-onglets">
+      <button id="tab_users" class="actif">Utilisateurs</button>
+      <button id="tab_projets">Projets</button>
+      <button id="tab_logs">Journal</button>
+    </div>
+  </div>
+
+  <div id="admin_users">
+    <div class="carte">
+      <h3>Créer un utilisateur</h3>
+      <div class="grille2">
+        <input type="text" id="admNouvNom" placeholder="Nom affiché (ex. Marie)" autocomplete="off">
+        <select id="admNouvRole"><option value="user">Utilisateur</option><option value="admin">Administrateur</option></select>
+        <div class="ligne grandir" style="grid-column:1/-1">
+          <input type="text" id="admNouvMdp" placeholder="Code d'accès provisoire" autocomplete="off" class="grandir">
+          <button id="btnGenMdp" class="btn clair" title="Générer">🎲</button>
+        </div>
+      </div>
+      <p class="aide mt-s">Le code d'accès sert d'identifiant : il doit être unique (8 caractères minimum). L'utilisateur devra le remplacer par le sien et choisir son PIN à sa première connexion.</p>
+      <button id="btnCreerUser" class="btn primaire pleine">➕ Créer</button>
+    </div>
+    <div class="carte">
+      <div class="ligne-entre"><h3>Utilisateurs</h3><button id="btnRafraichirUsers" class="btn clair petit">🔄</button></div>
+      <div class="defile"><table id="tableUsers"><thead><tr><th>Compte</th><th>Rôle</th><th>État</th><th>Dernière connexion</th><th class="centre">Actions</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </div>
+
+  <div id="admin_projets" class="cache">
+    <div class="carte">
+      <h3>Projets</h3>
+      <p class="aide">La suppression est définitive (dépenses, participants et remboursements compris).</p>
+      <div class="defile"><table id="tableAdminProjets"><thead><tr><th>Projet</th><th>Statut</th><th>Créé par</th><th>Affecté à</th><th class="centre">Actions</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </div>
+
+  <div id="admin_logs" class="cache">
+    <div class="carte">
+      <div class="ligne mb-s">
+        <input type="text" id="inputFiltreLogs" placeholder="🔎 Filtrer (utilisateur, action, détails)" class="grandir">
+        <button id="btnRafraichirLogs" class="btn clair">🔄</button>
+      </div>
+      <p class="aide">300 dernières entrées.</p>
+      <div class="defile"><table id="tableLogs"><thead><tr><th>Date</th><th>Utilisateur</th><th>Action</th><th>Détails</th></tr></thead><tbody></tbody></table></div>
     </div>
   </div>
 </section>
@@ -202,6 +315,7 @@
 
 <input type="file" id="fichierImport" accept=".json,application/json" class="cache">
 
+<script src="config.js"></script>
 <script src="calc.js"></script>
 <script src="app.js"></script>
 </body>
