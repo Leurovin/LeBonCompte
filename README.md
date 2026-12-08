@@ -7,7 +7,7 @@ et tout est renvoyé au serveur au retour de la connexion (badge « En attente �
 ## 1. Ajouter l'API à ton Apps Script (une seule fois)
 
 1. Ouvre ton projet Apps Script (Extensions > Apps Script depuis le Sheet).
-2. Fichiers > **+ > Script** : nomme-le `API` et colle le contenu de `API.gs`. Ne touche ni à `Code.gs` ni à `Index.html` : l'ancienne appli continue de marcher.
+2. Fichiers > **+ > Script** : nomme-le `API` et colle le contenu du fichier `API.gs` (fourni à part, il ne va **pas** sur GitHub). Dans `Code.gs`, une seule ligne à changer dans `authentifier()` : `var exp = Date.now() + dureeSessionMs_(u.role);`. `Index.html` ne change pas.
 3. **Déployer > Gérer les déploiements** > ton déploiement Application Web > crayon > Version : **Nouvelle version** > Déployer.
    Réglages : *Exécuter en tant que* **Moi** ; *Qui a accès* **Tous les utilisateurs** (la sécurité est assurée par le code d'accès et le jeton signé de l'application).
 4. Copie l'URL de l'application web (elle se termine par `/exec`).

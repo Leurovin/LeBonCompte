@@ -262,7 +262,7 @@ function afficherLogin(message) {
 function sessionExpiree(message) {
   lsDel(LS_TOKEN); lsDel(LS_EXP); lsDel(LS_PIN); lsDel(LS_PINFAILS);
   utilisateur = null; $('ecranCompte').classList.add('cache');
-  afficherLogin(message || 'Session expirée (5 jours maximum) ou compte modifié : reconnecte-toi. Tes modifications locales sont conservées.');
+  afficherLogin(message || 'Session expirée ou compte modifié : reconnecte-toi. Tes modifications locales sont conservées.');
 }
 function enregistrerSession(r) {
   lsSet(LS_TOKEN, r.token); lsSet(LS_EXP, r.exp); lsSet(LS_USER, r.user);
@@ -404,12 +404,13 @@ function demarrer() {
   majStatut();
   var token = lsGet(LS_TOKEN), exp = lsGet(LS_EXP, 0), u = lsGet(LS_USER);
   if (token && u && exp > Date.now() && lsGet(LS_PIN)) { utilisateur = u; afficherPin(); }
-  else afficherLogin(token && exp && exp <= Date.now() ? "Ta session de 5 jours a expiré : reconnecte-toi avec ton code d'accès." : '');
+  else afficherLogin(token && exp && exp <= Date.now() ? "Ta session a expiré : reconnecte-toi avec ton code d'accès." : '');
 }
 function majBarreUtilisateur() {
   if (!utilisateur) return;
   $('nomUser').textContent = utilisateur.nom;
-  $('menuUserInfo').innerHTML = '<b>' + esc(utilisateur.nom) + '</b><br>@' + esc(utilisateur.identifiant) + ' · ' + (estAdmin() ? 'Administrateur' : 'Utilisateur');
+  $('menuUserInfo').innerHTML = '<b>' + esc(utilisateur.nom) + '</b><br>@' + esc(utilisateur.identifiant) + ' · ' + (estAdmin() ? 'Administrateur' : 'Utilisateur') +
+    (lsGet(LS_EXP) ? '<br>Session jusqu\'au ' + new Date(lsGet(LS_EXP)).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '');
   $('menuAdmin').classList.toggle('cache', !estAdmin());
 }
 async function demarrerApplication() {
@@ -761,15 +762,16 @@ function calculerBilan() {
    ============================================================ */
 function afficherOngletAdmin(o) {
   adminOnglet = o;
-  ['users', 'projets', 'logs'].forEach(function (n) {
+  ['users', 'projets', 'logs', 'params'].forEach(function (n) {
     $('admin_' + n).classList.toggle('cache', n !== o);
     $('tab_' + n).className = n === o ? 'actif' : '';
   });
   if (o === 'users') chargerUtilisateursAdmin();
   if (o === 'projets') rendreAdminProjets();
   if (o === 'logs') chargerLogs();
+  if (o === 'params') chargerParametres();
 }
-['users', 'projets', 'logs'].forEach(function (n) { $('tab_' + n).addEventListener('click', function () { afficherOngletAdmin(n); }); });
+['users', 'projets', 'logs', 'params'].forEach(function (n) { $('tab_' + n).addEventListener('click', function () { afficherOngletAdmin(n); }); });
 
 async function chargerUtilisateursAdmin() {
   try { adminUsers = await appel('listerUtilisateurs'); rendreUtilisateursAdmin(); } catch (e) { gererErreur(e); }
@@ -876,6 +878,17 @@ function rendreLogs() {
 }
 $('inputFiltreLogs').addEventListener('input', rendreLogs);
 $('btnRafraichirLogs').addEventListener('click', chargerLogs);
+
+async function chargerParametres() {
+  try { var p = await appel('lireParametres'); $('prmAdmin').value = p.dureeAdminJours; $('prmUser').value = p.dureeUserJours; } catch (e) { gererErreur(e); }
+}
+$('btnEnregParams').addEventListener('click', async function () {
+  try {
+    var p = await appel('definirParametres', { dureeAdminJours: $('prmAdmin').value, dureeUserJours: $('prmUser').value });
+    $('prmAdmin').value = p.dureeAdminJours; $('prmUser').value = p.dureeUserJours;
+    afficherModale('Paramètres enregistrés', 'Administrateurs : ' + p.dureeAdminJours + ' jour(s)\nUtilisateurs : ' + p.dureeUserJours + ' jour(s)\n\nS\'applique aux prochaines connexions.');
+  } catch (e) { gererErreur(e); }
+});
 
 /* ============================================================
    Sauvegarde / restauration (copie de secours sur ton appareil)

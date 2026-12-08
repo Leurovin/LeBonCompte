@@ -48,7 +48,7 @@
       <input type="text" id="inputApiUrl" placeholder="https://script.google.com/macros/s/.../exec" autocapitalize="none" autocorrect="off">
       <button id="btnApiUrl" class="btn clair petit mt-s">Enregistrer l'adresse</button>
     </details>
-    <p class="aide mt-s">Session de 5 jours maximum sur cet appareil, puis PIN à chaque réouverture.</p>
+    <p class="aide mt-s">Session limitée dans le temps sur cet appareil (réglée par l'administrateur), puis PIN à chaque réouverture.</p>
   </div>
 </div>
 
@@ -110,7 +110,7 @@
         <button class="menu-item" data-menu="import">⬆️ Restaurer (importer)</button>
         <button class="menu-item cache" id="menuInstaller" data-menu="installer">📲 Installer l'application</button>
         <button class="menu-item" data-menu="apropos">ℹ️ À propos</button>
-        <button class="menu-item rouge-texte" data-menu="deconnexion">🚪 Se déconnecter</button>
+        <button class="menu-item rouge-texte" data-menu="deconnexion">🚪 Changer de compte / Se déconnecter</button>
       </div>
     </div>
   </div>
@@ -257,6 +257,7 @@
       <button id="tab_users" class="actif">Utilisateurs</button>
       <button id="tab_projets">Projets</button>
       <button id="tab_logs">Journal</button>
+      <button id="tab_params">Paramètres</button>
     </div>
   </div>
 
@@ -296,6 +297,19 @@
       </div>
       <p class="aide">300 dernières entrées.</p>
       <div class="defile"><table id="tableLogs"><thead><tr><th>Date</th><th>Utilisateur</th><th>Action</th><th>Détails</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </div>
+
+  <div id="admin_params" class="cache">
+    <div class="carte">
+      <h3>⏱️ Durée de connexion</h3>
+      <p class="aide">Durée pendant laquelle une session reste ouverte sur un appareil, avant de redemander le code d'accès (le PIN reste demandé à chaque réouverture). S'applique aux <b>prochaines</b> connexions ; les sessions déjà ouvertes gardent leur échéance.</p>
+      <div class="grille2">
+        <div><label>Administrateurs (jours)</label><input type="number" id="prmAdmin" min="0.5" max="90" step="0.5" inputmode="decimal"></div>
+        <div><label>Utilisateurs (jours)</label><input type="number" id="prmUser" min="0.5" max="90" step="0.5" inputmode="decimal"></div>
+      </div>
+      <p class="aide mt-s">De 0,5 jour (12 h) à 90 jours.</p>
+      <button id="btnEnregParams" class="btn primaire pleine">Enregistrer</button>
     </div>
   </div>
 </section>
