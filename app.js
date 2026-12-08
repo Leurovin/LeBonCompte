@@ -145,6 +145,13 @@ function gererErreur(e) {
 /* ============================================================
    Appels au serveur (Apps Script) + synchronisation
    ============================================================ */
+/** Distingue « pas de réseau » de « Google répond mais bloque la requête » (réponse opaque en no-cors). */
+async function sonderServeur(url) {
+  var c = new AbortController(), t = setTimeout(function () { c.abort(); }, 10000);
+  try { await fetch(url, { mode: 'no-cors', cache: 'no-store', signal: c.signal }); return 'joignable'; }
+  catch (e) { return 'injoignable'; }
+  finally { clearTimeout(t); }
+}
 /** Appel brut : renvoie data, ou lève Error('HORS_LIGNE') (réseau) / Error(message serveur). */
 async function appelBrut(fn, args) {
   var url = apiUrl();
@@ -157,7 +164,12 @@ async function appelBrut(fn, args) {
     var r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ fn: fn, args: args || [] }), redirect: 'follow', signal: ctrl.signal });
     texte = await r.text();
-  } catch (e) { throw new Error('HORS_LIGNE'); }
+  } catch (e) {
+    clearTimeout(minuteur);
+    var err = new Error('HORS_LIGNE');
+    err.sonde = await sonderServeur(url);   // 'joignable' : le serveur répond mais refuse la requête (déploiement / accès) ; 'injoignable' : vrai problème réseau
+    throw err;
+  }
   finally { clearTimeout(minuteur); }
   var rep;
   try { rep = JSON.parse(texte); }
@@ -279,7 +291,10 @@ async function seConnecter() {
     if (r.mdpTemp || !r.pinDefini) ouvrirCompte({ setup: true, besoinMdp: r.mdpTemp, besoinPin: !r.pinDefini });
     else { mdpSession = null; demarrerApplication(); }
   } catch (e) {
-    $('erreurLogin').textContent = e.message === 'HORS_LIGNE' ? 'Serveur injoignable : vérifie ta connexion et l\'adresse du serveur.' : e.message;
+    $('erreurLogin').textContent = e.message !== 'HORS_LIGNE' ? e.message
+      : e.sonde === 'joignable'
+        ? "Le serveur Google répond mais refuse la requête. Vérifie : (1) API.gs est bien ajouté et enregistré, (2) le déploiement est passé en NOUVELLE VERSION, (3) accès = « Tous les utilisateurs » (anonymes inclus), (4) l'adresse se termine par /exec."
+        : "Aucune réponse du serveur : vérifie ta connexion internet et l'adresse saisie (ouvre-la dans un onglet pour tester).";
   } finally { $('btnConnexion').disabled = false; }
 }
 $('btnConnexion').addEventListener('click', seConnecter);
