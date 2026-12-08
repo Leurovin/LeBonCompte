@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#eff6ff"/>
+  <g transform="translate(4 4) scale(.875)">
+    <circle cx="30" cy="9" r="7" fill="#fbbf24" stroke="#d97706" stroke-width="2.5"/>
+    <text x="30" y="13" text-anchor="middle" font-size="10" font-weight="700" fill="#b45309" font-family="Arial, sans-serif">€</text>
+    <path d="M12 30 L10 17 L23 24 Z" fill="#f472b6" stroke="#be185d" stroke-width="2.5" stroke-linejoin="round"/>
+    <ellipse cx="30" cy="40" rx="23" ry="16" fill="#f9a8d4" stroke="#be185d" stroke-width="2.5"/>
+    <rect x="17" y="50" width="7" height="10" rx="2.5" fill="#f472b6" stroke="#be185d" stroke-width="2.5"/>
+    <rect x="35" y="50" width="7" height="10" rx="2.5" fill="#f472b6" stroke="#be185d" stroke-width="2.5"/>
+    <ellipse cx="53" cy="42" rx="6" ry="5" fill="#f472b6" stroke="#be185d" stroke-width="2.5"/>
+    <circle cx="51" cy="42" r="1.2" fill="#831843"/><circle cx="55" cy="42" r="1.2" fill="#831843"/>
+    <circle cx="44" cy="34" r="2.2" fill="#831843"/>
+    <path d="M22 26 H38" stroke="#be185d" stroke-width="3" stroke-linecap="round"/>
+    <path d="M7 38 q-5 -3 -2 -8" fill="none" stroke="#be185d" stroke-width="2.5" stroke-linecap="round"/>
+  </g>
+</svg>

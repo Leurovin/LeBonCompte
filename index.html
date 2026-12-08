@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#2563eb">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Le Bon Compte">
+<title>Le Bon Compte</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="logo" viewBox="0 0 64 64">
+    <circle cx="30" cy="9" r="7" fill="#fbbf24" stroke="#d97706" stroke-width="2.5"/>
+    <text x="30" y="13" text-anchor="middle" font-size="10" font-weight="700" fill="#b45309" font-family="Arial, sans-serif">€</text>
+    <path d="M12 30 L10 17 L23 24 Z" fill="#f472b6" stroke="#be185d" stroke-width="2.5" stroke-linejoin="round"/>
+    <ellipse cx="30" cy="40" rx="23" ry="16" fill="#f9a8d4" stroke="#be185d" stroke-width="2.5"/>
+    <rect x="17" y="50" width="7" height="10" rx="2.5" fill="#f472b6" stroke="#be185d" stroke-width="2.5"/>
+    <rect x="35" y="50" width="7" height="10" rx="2.5" fill="#f472b6" stroke="#be185d" stroke-width="2.5"/>
+    <ellipse cx="53" cy="42" rx="6" ry="5" fill="#f472b6" stroke="#be185d" stroke-width="2.5"/>
+    <circle cx="51" cy="42" r="1.2" fill="#831843"/><circle cx="55" cy="42" r="1.2" fill="#831843"/>
+    <circle cx="44" cy="34" r="2.2" fill="#831843"/>
+    <path d="M22 26 H38" stroke="#be185d" stroke-width="3" stroke-linecap="round"/>
+    <path d="M7 38 q-5 -3 -2 -8" fill="none" stroke="#be185d" stroke-width="2.5" stroke-linecap="round"/>
+  </symbol>
+</svg>
+
+<header class="entete">
+  <div class="entete-gauche">
+    <svg class="logo"><use href="#logo"/></svg>
+    <h1>Le Bon Compte</h1>
+    <span class="pastille bleu" id="versionBadge"></span>
+  </div>
+  <div class="entete-droite">
+    <span id="badgeEtat" class="pastille"></span>
+    <button id="btnPleinEcran" class="btn gris petit" title="Plein écran">⛶</button>
+    <div class="relatif">
+      <button id="btnMenu" class="btn primaire petit" title="Menu">☰ Menu</button>
+      <div id="menu" class="menu cache">
+        <button class="menu-item" data-menu="export">⬇️ Sauvegarder (exporter)</button>
+        <button class="menu-item" data-menu="import">⬆️ Restaurer (importer)</button>
+        <button class="menu-item cache" id="menuInstaller" data-menu="installer">📲 Installer l'application</button>
+        <button class="menu-item" data-menu="apropos">ℹ️ À propos</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<nav class="onglets">
+  <button id="navDashboard" class="actif">📊 Tableau de bord</button>
+  <button id="navProjet">📂 Projet</button>
+</nav>
+
+<main>
+
+<!-- ============ TABLEAU DE BORD ============ -->
+<section id="vueDashboard">
+  <div class="grille4" id="statsDashboard"></div>
+
+  <div class="carte" id="filtresDashboard">
+    <div class="ligne-entre mb">
+      <h2>🔎 Filtres et recherche</h2>
+      <button id="btnResetFiltres" class="btn clair petit">Réinitialiser</button>
+    </div>
+    <div class="grille2 mb-s">
+      <div><label>Remboursement</label>
+        <select id="fltRembourse"><option value="">Tous</option><option value="rembourses">Remboursés</option><option value="non">Non remboursés</option></select></div>
+      <div><label>Statut</label>
+        <select id="fltStatut"><option value="">Tous</option><option value="ouverts">Ouverts</option><option value="clotures">Clôturés</option></select></div>
+    </div>
+    <div class="grille2 mb-s">
+      <div><label>Période : du</label><input type="date" id="fltDu"></div>
+      <div><label>au</label><input type="date" id="fltAu"></div>
+    </div>
+    <div class="grille2">
+      <input type="text" id="fltTexte" placeholder="🔎 Nom du projet / notes">
+      <input type="text" id="fltParticipant" placeholder="👤 Participant">
+      <input type="text" id="fltDepense" placeholder="🧾 Dépense (description)">
+      <input type="text" id="fltRembTexte" placeholder="💸 Remboursement (nom, description)">
+    </div>
+  </div>
+
+  <div class="ligne-entre mb-s">
+    <h2>Projets <span id="compteurProjets" class="gris-texte"></span></h2>
+    <button id="btnNouveauDashboard" class="btn primaire">＋ Nouveau projet</button>
+  </div>
+  <div id="listeProjets" class="pile"></div>
+</section>
+
+<!-- ============ PROJET ============ -->
+<section id="vueProjet" class="cache">
+  <div class="carte bleutee">
+    <label class="titre-min">📂 Projet actif</label>
+    <select id="selecteurBudget" class="gras"><option value="">-- Choisir un événement --</option></select>
+    <div class="ligne mt-s">
+      <button id="btnNouveauBudget" class="btn primaire grandir">＋ Nouveau projet</button>
+    </div>
+  </div>
+
+  <div id="corpsApplication" class="cache pile">
+
+    <div id="barreStatut" class="carte ligne-entre wrap" style="margin-bottom:0">
+      <div id="texteStatut" class="gras"></div>
+      <div class="ligne">
+        <button id="btnCloturer" class="btn orange petit">🏁 Clôturer le budget</button>
+        <button id="btnRouvrir" class="btn vert petit cache">🔓 Rouvrir</button>
+      </div>
+    </div>
+
+    <div class="carte degrade">
+      <h2 class="ligne-entre"><span>📈 Bilan et soldes</span><span id="affichageCoutNetTotal" class="bleu-texte">0.00 €</span></h2>
+      <div id="sectionResume"></div>
+    </div>
+
+    <div class="carte">
+      <h2>ℹ️ Détails de l'événement</h2>
+      <div class="pile-s">
+        <div><label>Nom du projet</label><input type="text" id="inputTitreBudget" placeholder="Ex : Week-end ski..."></div>
+        <div class="grille2">
+          <div><label>Début</label><input type="date" id="inputDateDebut"></div>
+          <div><label>Fin</label><input type="date" id="inputDateFin"></div>
+        </div>
+        <div><label>Remarques et notes</label><textarea id="inputNotesObs" rows="2" placeholder="Notes..."></textarea></div>
+      </div>
+    </div>
+
+    <div class="carte zone-ajout">
+      <h2>👥 Participants</h2>
+      <p class="aide">Appuie sur un nom pour le renommer.</p>
+      <div class="ligne mb">
+        <input type="text" id="inputNomAmi" placeholder="Prénom..." class="grandir">
+        <button id="btnAjouterAmi" class="btn primaire">＋</button>
+      </div>
+      <div id="listeAmisDiv" class="ligne wrap"></div>
+    </div>
+
+    <div class="carte zone-ajout">
+      <h2 id="titreFormDepense">🧾 Ajouter une dépense</h2>
+      <div class="pile-s">
+        <div><label>Description</label><input type="text" id="inputDescDepense" placeholder="Ex : Resto, Courses..."></div>
+        <div><label>Montant (€)</label><input type="number" id="inputMontantDepense" placeholder="0.00" step="0.01" inputmode="decimal"></div>
+        <div><label>Payé par</label><select id="selectPayePar"><option value="">Sélectionner</option></select></div>
+        <div><label>Partagé par</label><div id="casesPartagePar" class="cases"></div></div>
+      </div>
+      <div class="ligne mt">
+        <button id="btnAjouterDepense" class="btn primaire grandir">Enregistrer</button>
+        <button id="btnAnnulerModifDepense" class="btn gris cache">Annuler</button>
+      </div>
+    </div>
+
+    <div class="carte zone-ajout">
+      <h2 id="titreFormRemb">🔁 Remboursement</h2>
+      <div class="pile-s">
+        <div><label>Payé par</label><select id="selectPayeurRemb"><option value="">Sélectionner</option></select></div>
+        <div><label>Versé à</label><select id="selectReceveurRemb"><option value="">Sélectionner</option></select></div>
+        <div id="infoSommeDueContainer" class="info-ambre cache">💡 <span id="texteSommeDue"></span></div>
+        <div><label>Montant (€)</label><input type="number" id="inputMontantRemb" placeholder="0.00" step="0.01" inputmode="decimal"></div>
+        <div><label>Description (optionnel)</label><input type="text" id="inputDescRemb" placeholder="Virement, espèces..."></div>
+      </div>
+      <div class="ligne mt">
+        <button id="btnAjouterRemb" class="btn vert grandir">Enregistrer virement</button>
+        <button id="btnAnnulerModifRemb" class="btn gris cache">Annuler</button>
+      </div>
+    </div>
+
+    <div class="carte">
+      <h2 class="ligne-entre"><span>Dépenses</span><span id="affichageTotalDepenses" class="bleu-texte">0.00 €</span></h2>
+      <div class="defile"><table id="tableDepenses">
+        <thead><tr><th>Desc.</th><th>Montant</th><th>Pour</th><th class="centre">Action</th></tr></thead><tbody></tbody></table></div>
+    </div>
+
+    <div class="carte">
+      <h2 class="ligne-entre"><span>Remboursements</span><span id="affichageTotalRemboursements" class="bleu-texte">0.00 €</span></h2>
+      <div class="defile"><table id="tableRemboursements">
+        <thead><tr><th>De / À</th><th>Montant</th><th class="centre">Action</th></tr></thead><tbody></tbody></table></div>
+    </div>
+
+    <div class="carte zone-danger">
+      <button id="btnSupprimerProjet" class="btn rouge petit">🗑️ Supprimer ce projet</button>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<div id="modale" class="modale cache">
+  <div class="modale-contenu">
+    <h3 id="modaleTitre"></h3>
+    <div id="modaleCorps"></div>
+    <div class="ligne centre-flex mt">
+      <button id="modaleAnnuler" class="btn clair cache">Annuler</button>
+      <button id="modaleOk" class="btn primaire grandir">OK</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="fichierImport" accept=".json,application/json" class="cache">
+
+<script src="calc.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
