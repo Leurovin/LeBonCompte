@@ -38,7 +38,8 @@ function sha256Hex(s) {
    Stockage local
    ============================================================ */
 var LS_TOKEN = 'lbc_token', LS_EXP = 'lbc_exp', LS_USER = 'lbc_user', LS_PIN = 'lbc_pin', LS_PINFAILS = 'lbc_pinfails',
-    LS_DIRTY = 'lbc_dirty', LS_PROJETS = 'lbc_projets_v3', LS_API = 'lbc_api_url', LS_DEVICE = 'lbc_device';
+    LS_DIRTY = 'lbc_dirty', LS_PROJETS = 'lbc_projets_v3', LS_API = 'lbc_api_url', LS_DEVICE = 'lbc_device',
+    LS_ELEV = 'lbc_elev', LS_BASEIDS = 'lbc_baseids';
 var stockageOk = true, memoire = {};
 try { localStorage.setItem('lbc_t', '1'); localStorage.removeItem('lbc_t'); } catch (e) { stockageOk = false; }
 function lsGet(k, def) {
@@ -72,6 +73,8 @@ function normaliser(p) {
     creePar: String(p.creePar || ''), clotureLe: Number(p.clotureLe) || 0, clotureePar: String(p.clotureePar || ''),
     modifieLe: Number(p.modifieLe) || 0,
     acces: Array.isArray(p.acces) ? p.acces.map(String) : [],
+    viaAdmin: !!p.viaAdmin,   // projet chargé uniquement grâce au mode administrateur temporaire : retiré à la fin
+    accesEnAttente: Array.isArray(p.accesEnAttente) ? p.accesEnAttente.map(String) : null,   // affectation choisie à la création, à envoyer une fois le projet sur le serveur
     amis: (p.amis || []).map(function (a) { return { nom: String(a.nom), couleur: couleurSure(a.couleur) }; }),
     depenses: (p.depenses || []).map(function (x) {
       return { description: String(x.description || ''), montant: Number(x.montant) || 0, payePar: String(x.payePar || ''),
@@ -100,6 +103,7 @@ var adminOnglet = 'users', adminUsers = [], adminLogs = [];
 function projet() { return projets.find(function (p) { return p.id === idActuel; }) || null; }
 function ferme() { var p = projet(); return !!p && p.statut === 'cloture'; }
 function estAdmin() { return !!utilisateur && utilisateur.role === 'admin'; }
+function accesAffiches(p) { return p.accesEnAttente || p.acces || []; }
 function peutRouvrir() { var p = projet(); return !!utilisateur && !!p && (estAdmin() || !p.creePar || p.creePar === utilisateur.identifiant); }
 /** À appeler après toute modification du projet actif : enregistre localement puis synchronise. */
 function touche() {
@@ -119,7 +123,7 @@ function modale(o) {
     if (o.noeud) zone.appendChild(o.noeud);
     var input = null;
     if (o.champ) {
-      input = document.createElement('input'); input.type = 'text'; input.value = o.champ.valeur || '';
+      input = document.createElement('input'); input.type = o.champ.type || 'text'; input.value = o.champ.valeur || '';
       input.addEventListener('keydown', function (e) { if (e.key === 'Enter') $('modaleOk').click(); });
       zone.appendChild(input); setTimeout(function () { input.focus(); input.select(); }, 100);
     }
@@ -134,6 +138,7 @@ function modale(o) {
 function afficherModale(titre, message) { return modale({ titre: titre, message: message }); }
 function confirmer(titre, message, ok) { return modale({ titre: titre, message: message, annuler: true, ok: ok || 'Confirmer' }).then(function (r) { return r.ok; }); }
 function saisir(titre, message, valeur) { return modale({ titre: titre, message: message, champ: { valeur: valeur || '' }, annuler: true }).then(function (r) { return r.ok ? r.valeur : null; }); }
+function saisirSecret(titre, message) { return modale({ titre: titre, message: message, champ: { type: 'password' }, annuler: true, ok: 'Valider' }).then(function (r) { return r.ok ? r.valeur : null; }); }
 function gererErreur(e) {
   var m = String((e && e.message) || e).replace(/^Error:\s*/, '');
   if (m === 'HORS_LIGNE') afficherModale('Connexion requise', 'Cette action nécessite une connexion au serveur.');
@@ -177,11 +182,78 @@ async function appelBrut(fn, args) {
   if (!rep.ok) throw new Error(rep.error || 'Erreur serveur.');
   return rep.data;
 }
+/** Appel avec le jeton courant : celui du mode administrateur temporaire s'il est actif, sinon celui de la session. */
 async function appel(fn) {
+  var args = Array.prototype.slice.call(arguments, 1), e = elevationActive();
+  try { return await appelBrut(fn, [e ? e.token : lsGet(LS_TOKEN)].concat(args)); }
+  catch (err) {
+    if (String(err.message).indexOf('AUTH') !== -1) {
+      if (e) finElevation("Le mode administrateur s'est arrêté (compte administrateur modifié ou temps écoulé).");
+      else sessionExpiree();
+    }
+    throw err;
+  }
+}
+/** Appel avec le jeton de la session de l'utilisateur lui-même (compte, PIN, vérification de session, mode admin). */
+async function appelBase(fn) {
   var args = Array.prototype.slice.call(arguments, 1);
   try { return await appelBrut(fn, [lsGet(LS_TOKEN)].concat(args)); }
-  catch (e) { if (String(e.message).indexOf('AUTH') !== -1) sessionExpiree(); throw e; }
+  catch (err) { if (String(err.message).indexOf('AUTH') !== -1) sessionExpiree(); throw err; }
 }
+
+/* ---------- Mode administrateur temporaire ---------- */
+function elevationActive() { var e = lsGet(LS_ELEV); return (e && e.exp > Date.now()) ? e : null; }
+function majUtilisateurEffectif() { var e = elevationActive(); utilisateur = e ? e.user : lsGet(LS_USER); }
+function nettoyerViaAdmin() {
+  var dirty = listeDirty();
+  projets = projets.filter(function (p) { return !p.viaAdmin || dirty.indexOf(p.id) !== -1; });
+  sauverProjets();
+}
+function majBoutonElevation() {
+  var b = $('btnElevation'), base = lsGet(LS_USER), e = elevationActive();
+  if (!base || base.role === 'admin') { b.classList.add('cache'); return; }
+  b.classList.remove('cache');
+  if (e) {
+    var r = Math.max(0, Math.round((e.exp - Date.now()) / 1000));
+    b.textContent = '🛡️ ' + Math.floor(r / 60) + ':' + String(r % 60).padStart(2, '0');
+    b.className = 'btn rouge petit'; b.title = "Mode administrateur actif : cliquer pour quitter";
+  } else { b.textContent = '🛡️ Admin'; b.className = 'btn orange petit'; b.title = 'Activer le mode administrateur pour une durée limitée'; }
+}
+function finElevation(message) {
+  lsDel(LS_ELEV); lsDel(LS_BASEIDS);
+  majUtilisateurEffectif(); nettoyerViaAdmin();
+  if (idActuel && !projet()) { idActuel = null; $('corpsApplication').classList.add('cache'); }
+  majBarreUtilisateur();
+  if (vueActuelle === 'admin') afficherVue('dashboard');
+  afficherSelecteur(); rendreDashboard();
+  if (message) afficherModale('Mode administrateur terminé', message);
+  rafraichirTout();   // recharge avec les droits de l'utilisateur
+}
+setInterval(function () {
+  var e = lsGet(LS_ELEV);
+  if (e && e.exp <= Date.now()) finElevation('Le temps du mode administrateur est écoulé : tu es redevenu simple utilisateur.');
+  else majBoutonElevation();
+}, 1000);
+$('btnElevation').addEventListener('click', async function () {
+  if (elevationActive()) {
+    if (!(await confirmer('Mode administrateur', 'Quitter le mode administrateur ?', 'Quitter'))) return;
+    await synchroniser();
+    try { await appel('finElevationAdmin'); } catch (x) {}
+    finElevation(); return;
+  }
+  if (!navigator.onLine) { afficherModale('Connexion requise', 'Le mode administrateur nécessite une connexion au serveur.'); return; }
+  var code = await saisirSecret('Mode administrateur', "Entre le code d'accès d'un administrateur. Les droits sont accordés pour une durée limitée.");
+  if (!code) return;
+  try {
+    var r = await appelBase('elevationAdmin', code);
+    if (!r || !r.ok) { afficherModale('Accès refusé', (r && r.message) || 'Code incorrect.'); return; }
+    lsSet(LS_BASEIDS, projets.map(function (p) { return p.id; }));
+    lsSet(LS_ELEV, { token: r.token, exp: r.exp, user: r.user });
+    majUtilisateurEffectif(); majBarreUtilisateur(); majBoutonElevation();
+    await rafraichirTout();
+    afficherModale('Mode administrateur activé', 'Tu as les droits d\'administration pendant ' + r.minutes + ' minute(s), puis tu redeviens simple utilisateur automatiquement.');
+  } catch (err) { gererErreur(err); }
+});
 
 var syncEnCours = false, erreurSync = false;
 function majStatut() {
@@ -214,6 +286,11 @@ async function synchroniser() {
       }
       dirty = listeDirty();
     }
+    var enAttente = projets.filter(function (p) { return p.accesEnAttente && listeDirty().indexOf(p.id) === -1; });
+    for (var k = 0; k < enAttente.length; k++) {
+      enAttente[k].acces = await appel('definirAcces', enAttente[k].id, enAttente[k].accesEnAttente);
+      enAttente[k].accesEnAttente = null; sauverProjets();
+    }
   } catch (e) { if (e.message !== 'HORS_LIGNE' && e.message.indexOf('AUTH') === -1) erreurSync = true; }
   syncEnCours = false; majStatut();
   if (conflits) {
@@ -233,8 +310,14 @@ async function rafraichirTout(idACharger) {
       await synchroniser();
       var tout = await appel('chargerTout');
       var dirty = listeDirty();
-      var garde = projets.filter(function (p) { return dirty.indexOf(p.id) !== -1; });   // modifications locales non envoyées : prioritaires
-      var nouveaux = tout.filter(function (b) { return dirty.indexOf(b.idBudget) === -1; }).map(normaliser);
+      var garde = projets.filter(function (p) { return dirty.indexOf(p.id) !== -1 || !!p.accesEnAttente; });   // modifications locales non envoyées : prioritaires
+      var gardeIds = garde.map(function (p) { return p.id; });
+      var elev = elevationActive(), baseIds = lsGet(LS_BASEIDS, []) || [], base = lsGet(LS_USER);
+      var nouveaux = tout.filter(function (b) { return gardeIds.indexOf(b.idBudget) === -1; }).map(function (b) {
+        var n = normaliser(b);
+        if (elev && baseIds.indexOf(n.id) === -1 && !(base && (n.creePar === base.identifiant || n.acces.indexOf(base.identifiant) !== -1))) n.viaAdmin = true;
+        return n;
+      });
       projets = nouveaux.concat(garde);
       sauverProjets();
     } catch (e) { if (e.message !== 'HORS_LIGNE' && e.message.indexOf('AUTH') === -1) erreurSync = true; }
@@ -260,14 +343,14 @@ function afficherLogin(message) {
   setTimeout(function () { (apiUrl() ? $('inputCode') : $('inputApiUrl')).focus(); }, 100);
 }
 function sessionExpiree(message) {
-  lsDel(LS_TOKEN); lsDel(LS_EXP); lsDel(LS_PIN); lsDel(LS_PINFAILS);
+  lsDel(LS_TOKEN); lsDel(LS_EXP); lsDel(LS_PIN); lsDel(LS_PINFAILS); lsDel(LS_ELEV); lsDel(LS_BASEIDS); nettoyerViaAdmin();
   utilisateur = null; $('ecranCompte').classList.add('cache');
   afficherLogin(message || 'Session expirée ou compte modifié : reconnecte-toi. Tes modifications locales sont conservées.');
 }
 function enregistrerSession(r) {
   lsSet(LS_TOKEN, r.token); lsSet(LS_EXP, r.exp); lsSet(LS_USER, r.user);
   if (r.pinDefini) lsSet(LS_PIN, { sel: r.pinSel, hash: r.pinHash }); else lsDel(LS_PIN);
-  lsDel(LS_PINFAILS); utilisateur = r.user;
+  lsDel(LS_PINFAILS); majUtilisateurEffectif();
 }
 $('btnApiUrl').addEventListener('click', function () {
   var u = $('inputApiUrl').value.trim();
@@ -283,7 +366,7 @@ async function seConnecter() {
   try {
     var r = await appelBrut('authentifier', [mdp, idAppareil()]);
     if (!r || !r.ok) { $('erreurLogin').textContent = (r && r.message) || 'Échec de la connexion.'; return; }
-    var precedent = lsGet(LS_USER);
+    var precedent = lsGet(LS_USER); lsDel(LS_ELEV); lsDel(LS_BASEIDS);
     if (precedent && precedent.identifiant !== r.user.identifiant) purgerDonneesLocales();
     enregistrerSession(r);
     mdpSession = mdp; $('inputCode').value = '';
@@ -302,6 +385,7 @@ $('inputCode').addEventListener('keydown', function (e) { if (e.key === 'Enter')
 
 /* ---------- Reconnexion par PIN ---------- */
 function afficherPin() {
+  if (lsGet(LS_ELEV)) { lsDel(LS_ELEV); lsDel(LS_BASEIDS); nettoyerViaAdmin(); majUtilisateurEffectif(); }   // verrouiller ou rouvrir l'appli met fin au mode administrateur
   $('ecranChargement').classList.add('cache'); $('ecranLogin').classList.add('cache'); $('ecranCompte').classList.add('cache');
   $('menu').classList.add('cache');
   $('pinNom').textContent = utilisateur ? utilisateur.nom : '';
@@ -320,7 +404,7 @@ async function validerPin() {
   $('btnPin').disabled = true; $('erreurPin').textContent = '';
   var ok = null, message = '';
   if (navigator.onLine) {
-    try { var r = await appel('verifierPin', pin); ok = !!r.ok; message = r.message || ''; }
+    try { var r = await appelBase('verifierPin', pin); ok = !!r.ok; message = r.message || ''; }
     catch (e) { if (e.message.indexOf('AUTH') !== -1) { $('btnPin').disabled = false; return; } ok = await pinLocal(pin); }
   } else ok = await pinLocal(pin);
   $('btnPin').disabled = false;
@@ -372,7 +456,7 @@ async function enregistrerCompte() {
   if (!nMdp && !nPin) return err('Rien à modifier.');
   $('btnCompteEnregistrer').disabled = true; err('');
   try {
-    var r = await appel('configurerCompte', mdpActuel, nMdp || null, nPin || null);
+    var r = await appelBase('configurerCompte', mdpActuel, nMdp || null, nPin || null);
     enregistrerSession(r); mdpSession = null;
     $('ecranCompte').classList.add('cache');
     if (compteSetup) demarrerApplication(); else afficherModale('Compte mis à jour', 'Tes modifications sont enregistrées.');
@@ -389,9 +473,9 @@ async function deconnexion() {
     await synchroniser();
     if (listeDirty().length) { afficherModale('Déconnexion impossible', 'La synchronisation a échoué. Réessaie dans un instant.'); return; }
   }
-  try { if (navigator.onLine && lsGet(LS_TOKEN)) await appel('journaliserDeconnexion'); } catch (e) {}
+  try { if (navigator.onLine && lsGet(LS_TOKEN)) await appelBase('journaliserDeconnexion'); } catch (e) {}
   purgerDonneesLocales();
-  lsDel(LS_TOKEN); lsDel(LS_EXP); lsDel(LS_PIN); lsDel(LS_PINFAILS); lsDel(LS_USER);
+  lsDel(LS_TOKEN); lsDel(LS_EXP); lsDel(LS_PIN); lsDel(LS_PINFAILS); lsDel(LS_USER); lsDel(LS_ELEV); lsDel(LS_BASEIDS);
   utilisateur = null; idActuel = null;
   $('inputCode').value = ''; $('corpsApplication').classList.add('cache'); $('menu').classList.add('cache');
   afficherLogin();
@@ -410,8 +494,10 @@ function majBarreUtilisateur() {
   if (!utilisateur) return;
   $('nomUser').textContent = utilisateur.nom;
   $('menuUserInfo').innerHTML = '<b>' + esc(utilisateur.nom) + '</b><br>@' + esc(utilisateur.identifiant) + ' · ' + (estAdmin() ? 'Administrateur' : 'Utilisateur') +
+    (elevationActive() ? ' <i>(mode temporaire, jusqu\'à ' + new Date(elevationActive().exp).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + ')</i>' : '') +
     (lsGet(LS_EXP) ? '<br>Session jusqu\'au ' + new Date(lsGet(LS_EXP)).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '');
   $('menuAdmin').classList.toggle('cache', !estAdmin());
+  majBoutonElevation();
 }
 async function demarrerApplication() {
   $('ecranLogin').classList.add('cache'); $('ecranPin').classList.add('cache');
@@ -420,7 +506,7 @@ async function demarrerApplication() {
   try {
     if (navigator.onLine) {
       try {
-        var r = await appel('verifierSession');
+        var r = await appelBase('verifierSession');
         utilisateur = r.user; lsSet(LS_USER, r.user);
         if (r.pinDefini) lsSet(LS_PIN, { sel: r.pinSel, hash: r.pinHash });
         majBarreUtilisateur();
@@ -521,7 +607,7 @@ function rendreDashboard() {
       '<div class="ligne-entre" style="align-items:flex-start"><div class="minw0"><div class="titre">' + esc(p.titre || 'Sans titre') + '</div><div class="sous">' + esc(dates) + '</div></div>' +
       '<div class="montant"><b>' + euros(r.total) + '</b><small>' + r.nbDep + ' dépense(s)</small></div></div>' +
       '<div class="sous mt-s">👥 ' + (esc(noms) || 'Aucun participant') + '</div>' +
-      (estAdmin() ? '<div class="sous">🔐 Accès : ' + (p.acces.length ? esc(p.acces.join(', ')) : 'aucun utilisateur affecté') + '</div>' : '') +
+      (estAdmin() ? '<div class="sous">🔐 Accès : ' + (accesAffiches(p).length ? esc(accesAffiches(p).join(', ')) : 'aucun utilisateur affecté') + '</div>' : '') +
       '<div class="etiquettes">' + bs + br + '</div></div>';
   }).join('');
 }
@@ -573,8 +659,31 @@ $('btnRouvrir').addEventListener('click', async function () {
   var p = projet(); p.statut = 'ouvert'; p.clotureLe = 0; p.clotureePar = '';
   touche(); afficherTout(); afficherSelecteur(p.id);
 });
-$('btnNouveauBudget').addEventListener('click', function () {
-  var p = normaliser({ id: nouvelId(), titre: 'Nouveau projet', creePar: utilisateur ? utilisateur.identifiant : '' });
+/** Fenêtre de création : nom du projet + (pour l'administrateur) personnes à qui l'affecter. Renvoie { titre, acces } ou null. */
+async function demanderNouveauProjet() {
+  if (!estAdmin()) return { titre: 'Nouveau projet', acces: [] };
+  var users = [], note = '';
+  if (navigator.onLine) {
+    try { users = (await appel('listerUtilisateurs')).filter(function (u) { return u.actif && u.role !== 'admin'; }); }
+    catch (e) { if (String(e.message).indexOf('AUTH') !== -1) return null; note = "Liste des utilisateurs indisponible : tu pourras affecter le projet plus tard (Administration > Projets)."; }
+  } else note = "Hors ligne : tu pourras affecter le projet plus tard (Administration > Projets).";
+  var noeud = document.createElement('div');
+  noeud.innerHTML = '<label>Nom du projet</label><input type="text" id="npTitre" value="Nouveau projet">' +
+    '<label class="mt-s">Affecter à</label>' +
+    (users.length ? '<div class="liste-cases">' + users.map(function (u) {
+      return '<label><input type="checkbox" data-uid="' + esc(u.identifiant) + '"' + (elevationActive() && lsGet(LS_USER) && u.identifiant === lsGet(LS_USER).identifiant ? ' checked' : '') + '> <b>' + esc(u.nom) + '</b> <span class="petit-texte">@' + esc(u.identifiant) + '</span></label>';
+    }).join('') + '</div>' : '<p class="petit-texte">' + esc(note || "Aucun utilisateur actif à affecter pour l'instant.") + '</p>') +
+    '<p class="petit-texte mt-s">Les administrateurs et toi, en tant que créateur, y avez toujours accès.</p>';
+  var r = await modale({ titre: 'Nouveau projet', noeud: noeud, annuler: true, ok: 'Créer' });
+  if (!r.ok) return null;
+  return { titre: noeud.querySelector('#npTitre').value.trim() || 'Nouveau projet',
+           acces: Array.from(noeud.querySelectorAll('input[data-uid]:checked')).map(function (c) { return c.dataset.uid; }) };
+}
+$('btnNouveauBudget').addEventListener('click', async function () {
+  var choix = await demanderNouveauProjet();
+  if (!choix) return;
+  var p = normaliser({ id: nouvelId(), titre: choix.titre, creePar: utilisateur ? utilisateur.identifiant : '' });
+  if (choix.acces.length) p.accesEnAttente = choix.acces;
   projets.push(p); idActuel = p.id;
   afficherVue('projet'); afficherSelecteur(p.id); touche();
 });
@@ -830,7 +939,7 @@ function rendreAdminProjets() {
   $('tableAdminProjets').querySelector('tbody').innerHTML = projets.map(function (b) {
     return '<tr><td><b>' + esc(b.titre || 'Sans titre') + '</b><br><span class="petit-texte">' + b.depenses.length + ' dépense(s)</span></td>' +
       '<td class="petit-texte">' + (b.statut === 'cloture' ? '🔒 Clôturé' : 'Ouvert') + '</td><td class="petit-texte">' + esc(b.creePar || '—') + '</td>' +
-      '<td class="petit-texte">' + (b.acces.length ? esc(b.acces.join(', ')) : '<span style="color:#b45309">Aucun</span>') + '</td>' +
+      '<td class="petit-texte">' + (accesAffiches(b).length ? esc(accesAffiches(b).join(', ')) + (b.accesEnAttente ? ' <i>(en attente)</i>' : '') : '<span style="color:#b45309">Aucun</span>') + '</td>' +
       '<td class="act"><button class="btn primaire" data-acces="' + esc(b.id) + '" title="Affecter à des utilisateurs">🔐 Accès</button> ' +
       '<button class="btn rouge" data-suppr="' + esc(b.id) + '" title="Supprimer">🗑️</button></td></tr>';
   }).join('') || '<tr><td colspan="5" class="vide">Aucun projet.</td></tr>';
@@ -880,13 +989,13 @@ $('inputFiltreLogs').addEventListener('input', rendreLogs);
 $('btnRafraichirLogs').addEventListener('click', chargerLogs);
 
 async function chargerParametres() {
-  try { var p = await appel('lireParametres'); $('prmAdmin').value = p.dureeAdminJours; $('prmUser').value = p.dureeUserJours; } catch (e) { gererErreur(e); }
+  try { var p = await appel('lireParametres'); $('prmAdmin').value = p.dureeAdminJours; $('prmUser').value = p.dureeUserJours; $('prmElev').value = p.dureeElevationMin; } catch (e) { gererErreur(e); }
 }
 $('btnEnregParams').addEventListener('click', async function () {
   try {
-    var p = await appel('definirParametres', { dureeAdminJours: $('prmAdmin').value, dureeUserJours: $('prmUser').value });
-    $('prmAdmin').value = p.dureeAdminJours; $('prmUser').value = p.dureeUserJours;
-    afficherModale('Paramètres enregistrés', 'Administrateurs : ' + p.dureeAdminJours + ' jour(s)\nUtilisateurs : ' + p.dureeUserJours + ' jour(s)\n\nS\'applique aux prochaines connexions.');
+    var p = await appel('definirParametres', { dureeAdminJours: $('prmAdmin').value, dureeUserJours: $('prmUser').value, dureeElevationMin: $('prmElev').value });
+    $('prmAdmin').value = p.dureeAdminJours; $('prmUser').value = p.dureeUserJours; $('prmElev').value = p.dureeElevationMin;
+    afficherModale('Paramètres enregistrés', 'Session administrateurs : ' + p.dureeAdminJours + ' jour(s)\nSession utilisateurs : ' + p.dureeUserJours + ' jour(s)\nMode administrateur temporaire : ' + p.dureeElevationMin + ' minute(s)\n\nS\'applique aux prochaines connexions et activations.');
   } catch (e) { gererErreur(e); }
 });
 
@@ -951,6 +1060,7 @@ $('btnPleinEcran').addEventListener('click', function () {
 });
 
 $('versionBadge').textContent = VERSION;
+majUtilisateurEffectif(); majBoutonElevation();
 window.onload = demarrer;
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {

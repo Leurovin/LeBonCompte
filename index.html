@@ -99,6 +99,7 @@
   <div class="entete-droite">
     <span id="badgeEtat" class="pastille"></span>
     <button id="btnPleinEcran" class="btn gris petit" title="Plein écran">⛶</button>
+    <button id="btnElevation" class="btn orange petit cache" title="Activer le mode administrateur pour une durée limitée">🛡️ Admin</button>
     <div class="relatif">
       <button id="btnMenu" class="btn primaire petit" title="Mon compte">👤 <span id="nomUser" class="nom-user"></span></button>
       <div id="menu" class="menu cache">
@@ -309,6 +310,10 @@
         <div><label>Utilisateurs (jours)</label><input type="number" id="prmUser" min="0.5" max="90" step="0.5" inputmode="decimal"></div>
       </div>
       <p class="aide mt-s">De 0,5 jour (12 h) à 90 jours.</p>
+      <h3 class="mt">🛡️ Mode administrateur temporaire</h3>
+      <p class="aide">Un utilisateur peut saisir le code d'un administrateur (bouton 🛡️ en haut à droite) pour obtenir les droits d'administration pendant cette durée, puis il repasse automatiquement en simple utilisateur.</p>
+      <div><label>Durée (minutes)</label><input type="number" id="prmElev" min="1" max="480" step="1" inputmode="numeric"></div>
+      <p class="aide mt-s">De 1 à 480 minutes.</p>
       <button id="btnEnregParams" class="btn primaire pleine">Enregistrer</button>
     </div>
   </div>
